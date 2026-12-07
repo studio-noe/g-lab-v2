@@ -220,10 +220,45 @@ Object.entries(WINTER).forEach(([key, rows]) => {
 });
 cur.weeks.forEach((w, i) => {
   assert.equal(w.n, i + 1, '동계 주차 연속');
-  assert.ok(cur.types[w.type], `${w.n}주차 알 수 없는 타입: ${w.type}`);
-  assert.ok(w.type in cur.stageOf && cur.progression.includes(cur.stageOf[w.type]), `${w.n}주차 단계`);
+  assert.ok(cur.types[w.type] || w.type in cur.stageOf, `${w.n}주차 알 수 없는 타입: ${w.type}`);
+  if (cur.types[w.type]) assert.ok(cur.progression.includes(cur.stageOf[w.type]), `${w.n}주차 단계`);
   assert.equal(new Date(w.thu + 'T00:00:00Z').getUTCDay(), 3, `${w.n}주차 훈련일은 수요일`);
 });
 const used = new Set(cur.weeks.map(w => w.type));
 Object.keys(cur.types).forEach(k => assert.ok(used.has(k), `쓰이지 않는 타입: ${k}`));
 console.log('ok / 2026 동계 배포표 3종 11개 조 재현 확인');
+
+// ---- 2026 동계 장거리 (배포표를 열 그대로 옮긴 cols 형) ----
+const gid = new Set(cur.groups.map(g => g.id));
+cur.weeks.forEach(w => {
+  if (!w.sun) return;
+  assert.equal(new Date(w.sun + 'T00:00:00Z').getUTCDay(), 6, `${w.n}주차 장거리는 토요일`);
+  const lt = cur.longTypes[w.longType];
+  assert.ok(lt, `${w.n}주차 알 수 없는 장거리: ${w.longType}`);
+  assert.ok(Array.isArray(lt.intro), `${w.longType} intro`);
+  if (!lt.cols) { assert.equal(lt.groups.length, 0, `${w.longType} 표 없는 훈련`); return; }
+  lt.groups.forEach(x => {
+    assert.ok(gid.has(x.id), `${w.longType} 모르는 조: ${x.id}`);
+    assert.equal(x.cells.length, lt.cols.length, `${w.longType} ${x.id} 열 수`);
+  });
+});
+const usedLong = new Set(cur.weeks.map(w => w.longType));
+Object.keys(cur.longTypes).forEach(k => assert.ok(usedLong.has(k), `쓰이지 않는 장거리: ${k}`));
+// 배포표 표본값. 조 수: 업힐은 7조까지 9개, 나머지는 8조까지 10개
+const LT = cur.longTypes, row = (k, id) => LT[k].groups.find(x => x.id === id).cells;
+assert.equal(LT['하늘공원업힐'].groups.length, 9);
+['2K파틀렉', '트랙빌드업', '10K지속주', '10K지속주+1', '대구마 대체', '20K MP', '10K MP']
+  .forEach(k => assert.equal(LT[k].groups.length, 10, `${k} 조 수`));
+assert.deepEqual(row('하늘공원업힐', 'Ss조'), [['2:39', `MP 3'46"`], ['64회', '4Set'], '47초 / 70~75초', '45초 / 70~75초']);
+assert.deepEqual(row('하늘공원업힐', '7조'), [['4:15', `MP 6'03"`], ['56회', '4Set'], '60초 / 85~90초', '62초 / 85~90초']);
+assert.deepEqual(row('2K파틀렉', '7조').slice(1),
+  [['12Set', '24km'], `6'10" ↔ 5'30"`, [`6'00" ↔ 5'30"`, '(11Set)'], [`5'55" ↔ 5'25"`, '(12Set)']]);
+assert.deepEqual(row('2K파틀렉', '2조').slice(1), [['15Set', '30km'], `5'15" ↔ 4'45"`, [`5'05" ↔ 4'35"`, ''], [`4'45" ↔ 4'15"`, '']]);
+assert.deepEqual(row('트랙빌드업', '3조').slice(1), ['32km', `5'10"~5'20"`, `5'00"~5'10"`, `4'55"~5'05"`, `4'45"~4'50"`]);
+assert.deepEqual(row('트랙빌드업', '8조').slice(1), ['28km', `7'00"~7'10"`, `6'50"~7'00"`, `6'40"~6'50"`, '']);
+assert.deepEqual(row('10K지속주', 'S조').slice(1), ['35km', `4'05"`, `4'05"`, `4'05"`, `4'00"`]);
+assert.deepEqual(row('10K지속주+1', '6조').slice(1), ['29km', `5'45"`, `5'45"`, `5'45"`, '']);
+assert.deepEqual(row('20K MP', '8조').slice(1), ['20km', `6'30"`, `6'25"`]);
+assert.deepEqual(row('10K MP', '4조').slice(1), ['10km', `5'00"`]);
+console.log('ok / 2026 동계 장거리 11주차 구조와 표본값 확인');
+

@@ -52,6 +52,7 @@ p.weeks.forEach(w => {
   if (!lt) { L.push('          [조별표 없음]'); miss.sun.push(w.n); }
   else {
     lt.groups.forEach((g, i) => {
+      if (g.cells) { L.push(`          ${g.id}  ${g.cells.map(c => [].concat(c).filter(Boolean).join(' ')).join(' / ')}`); return; }
       const tag = g.laps.length
         ? `${g.target} / ${g.laps.map(v => `${v.slice(0, -2)}'${v.slice(-2)}"`).join(' ')}`
         : '[자료 없음]';

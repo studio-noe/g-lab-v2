@@ -679,7 +679,7 @@ body.locked .wrap,body.locked .sheet,body.locked .scrim{display:none}
       <div id="cal"></div>
       <div class="callegend">
         <span><em class="t"></em>트랙 훈련</span>
-        <span><em class="l"></em>일요일 장거리</span>
+        <span><em class="l"></em>주말 장거리</span>
         <span class="lg-r"><em class="r"></em>대회</span>
         <span><em class="tp"></em>테이퍼링</span>
       </div>
@@ -1174,18 +1174,31 @@ function longMine(lt, i) {
     </dl>`;
 }
 
+// 배포표를 열 그대로 옮긴 장거리 (2026 동계). cols 는 열 제목, cells 는 문자열 또는 [큰 글씨, 작은 글씨].
+const colCell = c => Array.isArray(c) ? cell(esc(c[0]), esc(c[1] || '')) : cell(esc(c), '');
+const colTable = lt => tbl('<th>조</th>' + lt.cols.map(c => `<th>${esc(c)}</th>`).join(''),
+  lt.groups.map(x => `<tr><td>${esc(x.id)}</td>${x.cells.map(colCell).join('')}</tr>`).join(''));
+function colMine(lt, x) {
+  return `<div class="mine-hd"><h4>${esc(x.id)}</h4><span>${esc(x.who || '')}</span></div>
+    <dl class="info">${lt.cols.map((c, k) => { const v = [].concat(x.cells[k]);
+      return v[0] ? `<div><dt>${esc(c)}</dt><dd>${esc(v[0])}${v[1] ? ` <span>${esc(v[1])}</span>` : ''}</dd></div>` : ''; }).join('')}</dl>`;
+}
+
 function longBlock(w) {
   if (!w.sun) return '';
   const lt = w.longType && plan.longTypes[w.longType];
   return `
     <div class="blk">
-      <h3><b>일요일</b><span>${esc(w.long)}</span></h3>
+      <h3><b>${dw(w.sun)}요일</b><span>${esc(w.long)}</span></h3>
       ${!lt ? '' : `
         <ul class="rules">${lt.intro.map(t => `<li>${rich(t)}</li>`).join('')}</ul>
-        ${ownGroups(lt)
+        ${lt.cols
+          ? ((x => x ? colMine(lt, x) : colTable(lt))(lt.groups.find(g => g.id === sunPickId(w))))
+          : !lt.groups.length ? ''
+          : ownGroups(lt)
           ? ((x => x ? segMine(lt, x) : segTable(lt))(lt.groups.find(g => g.id === sunPickId(w))))
           : mineOn(w, 'sun') >= 0 ? longMine(lt, mineOn(w, 'sun')) : longTable(lt)}
-        <p class="note">${rich(lt.note)}</p>`}
+        ${lt.note ? `<p class="note">${rich(lt.note)}</p>` : ''}`}
     </div>`;
 }
 
@@ -1223,7 +1236,7 @@ function drawNow() {
   el('now').innerHTML = `
   <div class="hd">
     <span class="wk">${upcoming.n}주차</span>
-    <span class="dt">${md(upcoming.thu)}(${dw(upcoming.thu)})${upcoming.sun ? ` / ${md(upcoming.sun)}(일)` : ''}</span>
+    <span class="dt">${md(upcoming.thu)}(${dw(upcoming.thu)})${upcoming.sun ? ` / ${md(upcoming.sun)}(${dw(upcoming.sun)})` : ''}</span>
     ${upcoming.race ? `<span class="rc"><b>${esc(upcoming.race)}</b></span>` : ''}
     <button type="button" class="shr" id="share" aria-label="이번 주 훈련표 이미지로 공유">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -1344,7 +1357,7 @@ function month(y, m) {                       // m 은 1~12
       inner += `<i class="${k.kind}"><u>${k.w.n}w</u>${esc(k.label)}</i>`;
       if (k.kind === 'l' && k.w.race) inner += `<i class="r" title="${esc(k.w.race)}">${esc(k.w.race)}</i>`;
       inner = `<button type="button" class="daybtn" data-w="${k.w.n}" data-k="${k.kind}"
-        aria-label="${k.w.n}주차 ${k.kind === 'l' ? '일요일 장거리' : dw(k.w.thu) + '요일 트랙'} 훈련표 열기">${inner}</button>`;
+        aria-label="${k.w.n}주차 ${k.kind === 'l' ? dw(k.w.sun) + '요일 장거리' : dw(k.w.thu) + '요일 트랙'} 훈련표 열기">${inner}</button>`;
     }
     cells.push(`<td class="${cls}">${inner}</td>`);
   }
@@ -1424,9 +1437,9 @@ function openSheet(w, only) {
   sheetWeek = w;
   sheetOnly = only || null;
   el('sheet-t').textContent = `${w.n}주차`;
-  el('sheet-d').textContent = only === 'l' ? `${md(w.sun)}(일)`
+  el('sheet-d').textContent = only === 'l' ? `${md(w.sun)}(${dw(w.sun)})`
     : only === 't' ? `${md(w.thu)}(${dw(w.thu)})`
-    : `${md(w.thu)}(${dw(w.thu)})${w.sun ? ` / ${md(w.sun)}(일)` : ''}`;
+    : `${md(w.thu)}(${dw(w.thu)})${w.sun ? ` / ${md(w.sun)}(${dw(w.sun)})` : ''}`;
   el('sheet-bd').innerHTML = body(w, true, sheetOnly);
   sheet.classList.add('open'); scrim.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1545,7 +1558,7 @@ function pickBody() {
     + (voting && pickDay === 'sun' && ownGroups(sunLt())
       ? sunLt().groups.map(x =>
         `<button type="button" class="pick" data-pid="${esc(x.id)}" aria-pressed="${myPick('sun') === x.id}">
-           <b>${esc(x.id)}</b><span>10km ${esc(x.tenK)}</span><em>${esc(x.who)}</em>
+           <b>${esc(x.id)}</b><span>${x.tenK ? '10km ' + esc(x.tenK) : ''}</span><em>${esc(x.who)}</em>
          </button>`).join('')
       : plan.groups.map((g, i) =>
         `<button type="button" class="pick" data-pick="${i}" aria-pressed="${i === cur}">
@@ -1581,13 +1594,13 @@ const VOPTS = plan.groups.map(g => ({ id: g.id, sub: g.tenK })).concat({ id: '�
 // 그날 훈련이 자기 조 목록을 가지면 투표도 그 조로 받는다.
 const sunLt = () => upcoming.longType && plan.longTypes[upcoming.longType];
 const vopts = d => d === 'sun' && ownGroups(sunLt())
-  ? sunLt().groups.map(x => ({ id: x.id, sub: x.tenK })).concat({ id: '조깅', sub: '' })
+  ? sunLt().groups.map(x => ({ id: x.id, sub: x.tenK || x.who || '' })).concat({ id: '조깅', sub: '' })
   : VOPTS;
-const VDAYS = [['thu', dw(upcoming.thu) + '요일', upcoming.thu], ['sun', '일요일', upcoming.sun]];
+const VDAYS = [['thu', dw(upcoming.thu) + '요일', upcoming.thu], ['sun', upcoming.sun ? dw(upcoming.sun) + '요일' : '일요일', upcoming.sun]];
 // 목/일 투표를 같이 띄우면 어느 쪽에 투표했는지 헷갈린다. 오늘 요일로 하나만 연다.
 // today 는 KST 날짜 문자열이라 UTC 자정으로 읽어야 요일이 어긋나지 않는다.
 const wd = new Date(today).getUTCDay();          // 0 일 ~ 6 토
-const VDAY = !upcoming.sun || (wd >= 1 && today <= upcoming.thu) ? 'thu' : 'sun'; // 트랙날까지 → 트랙, 그 뒤 ~일 → 일요일
+const VDAY = !upcoming.sun || today <= upcoming.thu ? 'thu' : 'sun'; // 트랙날까지 → 트랙, 그 뒤 ~일 → 일요일
 let voteDay = VDAY;      // 링크로 다른 요일을 볼 수 있다.
 let votePick = false;    // 투표를 마치면 버튼 줄을 접는다. 바꾸기를 누르면 다시 편다.
 let votes = null, voteMe = '';
@@ -1752,7 +1765,7 @@ function openShare() {
     <label class="chk"><input type="checkbox" data-blk="0" checked>
       <b>${dw(upcoming.thu)}요일</b><span>${esc(t ? t.label : upcoming.type)}</span></label>
     <label class="chk"><input type="checkbox" data-blk="1" ${upcoming.sun ? 'checked' : 'disabled'}>
-      <b>일요일</b><span>${esc(upcoming.sun ? upcoming.long : '일정 없음')}</span></label>
+      <b>${upcoming.sun ? dw(upcoming.sun) + '요일' : '주말'}</b><span>${esc(upcoming.sun ? upcoming.long : '일정 없음')}</span></label>
     <a class="go" id="shotgo" role="button" tabindex="0">내보내기</a>`;
   sheet.classList.add('open'); scrim.classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1778,7 +1791,7 @@ async function buildShot(blk) {
     shot.style.width = (tw.length ? Math.max(...tw) : 460) + 64 + 'px';
     const canvas = await html2canvas(shot, { backgroundColor: '#ffffff', scale: 2, logging: false });
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-    const day = blk === 0 ? dw(upcoming.thu) + '요일' : '일요일';
+    const day = blk === 0 ? dw(upcoming.thu) + '요일' : dw(upcoming.sun) + '요일';
     return new File([blob], `G-LAB_${upcoming.n}주차_${day}.png`, { type: 'image/png' });
   } finally {
     shot.remove();
