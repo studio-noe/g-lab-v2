@@ -2,12 +2,16 @@
 // 조마다 기준 랩타임(400m, 초) 하나만 있으면 나머지 강도는 오프셋으로 전부 나온다.
 // float(+10)과 후반 가속(-2)은 기준 배포 자료에서 역산한 확정값이다.
 
-export const pace = lap => {
+export const pace = (lap, up) => {
   // 400m 랩 -> km 페이스. 배포표는 반올림하되 정확히 .5 면 내린다.
   // 89초 -> 222.5 -> 3'42" (내림), 9/23 평균 242.86 -> 4'03" (올림). 둘 다 이 식으로 맞는다.
-  const s = Math.ceil(lap * 2.5 - 0.5);
+  // 2026 동계 배포표는 .5 를 올린다 (101초 -> 252.5 -> 4'13"). 타입에 paceUp 을 두면 그쪽으로 간다.
+  // up 은 true 일 때만 본다. reps.map(pace) 처럼 넘기면 둘째 인자로 인덱스가 들어온다.
+  const s = up === true ? Math.floor(lap * 2.5 + 0.5) : Math.ceil(lap * 2.5 - 0.5);
   return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"`;
 };
+
+const paceOf = pace;
 
 export const clock = sec => {
   const s = Math.round(sec);
@@ -31,22 +35,25 @@ function sets(group, i, type, offsets) {
 }
 
 // 바퀴형(파틀렉): 총 바퀴수를 주고 분할 지점부터 질주를 backFaster초 빠르게.
-// 800+800이므로 한 블록 = 4바퀴(질주 2 + 회복 2), 마지막 회복은 생략한다.
+// 한 블록 = 질주 800m(2바퀴) + 회복 rec m. 800+800 은 4바퀴, 800+400 은 3바퀴다.
+// 바퀴수가 블록으로 나누어떨어지지 않으면 마지막 회복이 생략된 것이다.
+// reps/back/recs 배열이 있으면 배포표 값을 조 순서대로 그대로 쓴다 (2026 동계).
 function laps(group, i, type) {
   const total = type.laps[i], split = type.split[i];
   const fixed = type.times && type.times[group.id];
-  const front = fixed ? fixed.rep : group.lap;
-  const back = fixed ? fixed.back : front - type.backFaster;
-  const rec = fixed ? fixed.rec : group.lap + type.recAdd;
+  const front = type.reps ? type.reps[i] : fixed ? fixed.rep : group.lap;
+  const back = type.back ? type.back[i] : fixed ? fixed.back : front - type.backFaster;
+  const rec = type.recs ? type.recs[i] : fixed ? fixed.rec : group.lap + type.recAdd;
 
-  const reps = Math.ceil(total / 4), recs = Math.floor(total / 4);
-  const fReps = Math.ceil(split / 4), fRecs = Math.floor(split / 4);
+  const rl = type.rec / 400, B = 2 + rl;
+  const reps = Math.ceil(total / B), recs = Math.floor(total / B);
+  const fReps = Math.ceil(split / B), fRecs = Math.floor(split / B);
   const bReps = reps - fReps, bRecs = recs - fRecs;
 
   return {
     rep: front, back, rec, reps, recs, fReps, bReps, split,
     metres: total * 400,
-    time: (fReps * front + bReps * back + recs * rec) * 2,   // 800m = 랩 x 2
+    time: (fReps * front + bReps * back) * 2 + recs * rec * rl,   // 800m = 랩 x 2
   };
 }
 
@@ -94,6 +101,7 @@ export function session(group, i, type, offsets) {
           : type.mode === 'laps' ? laps(group, i, type)
           : type.mode === 'table' ? table(i, type)
           : sets(group, i, type, offsets);
+  const pace = v => paceOf(v, type.paceUp);
   return {
     ...r,
     repPace: pace(r.rep),

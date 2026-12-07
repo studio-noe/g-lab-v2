@@ -4,6 +4,7 @@
 
 # 평문 훈련 데이터. 웹에는 plan.enc 만 올라간다.
 plan.json
+plan.*.json
 glab.html
 .code
 

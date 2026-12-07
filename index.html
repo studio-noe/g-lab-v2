@@ -602,7 +602,7 @@ body.locked .wrap,body.locked .sheet,body.locked .scrim{display:none}
   <video class="gatevid" src="gate.mp4" poster="gate.jpg"
          autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
   <div class="gatebox">
-    <div class="eyebrow"><span><b>[G&#xFF65;LAB]</b> GSRC 구파발천 러닝크루 훈련팀</span><span class="r">2026 하반기</span></div>
+    <div class="eyebrow"><span><b>[G&#xFF65;LAB]</b> GSRC 구파발천 러닝크루 훈련팀</span><span class="r">2026 동계</span></div>
     <h1><em>G&#xFF65;LAB</em></h1>
     <p class="msg" id="gatem">구파발 훈련팀 전용 훈련표입니다.<br>오픈채팅방에 올라온 입장코드 네 자리를 넣으세요.</p>
     <div id="klogin" hidden>
@@ -678,7 +678,7 @@ body.locked .wrap,body.locked .sheet,body.locked .scrim{display:none}
     <div data-view="cal">
       <div id="cal"></div>
       <div class="callegend">
-        <span><em class="t"></em>목요일 트랙</span>
+        <span><em class="t"></em>트랙 훈련</span>
         <span><em class="l"></em>일요일 장거리</span>
         <span class="lg-r"><em class="r"></em>대회</span>
         <span><em class="tp"></em>테이퍼링</span>
@@ -856,6 +856,8 @@ async function unlock() {
 }
 const c = plan.crew;
 const upcoming = plan.weeks.find(w => (w.sun || w.thu) >= today) || plan.weeks[plan.weeks.length - 1];
+// 투표 키의 주차. 시즌이 바뀌면 주차 번호가 1부터 다시 시작해 지난 시즌 투표와 겹치므로 띄운다.
+const VW = (plan.season.voteBase || 0) + upcoming.n;
 
 // ---- 보기 모드 ----
 // mode: 'all' 전체 8개 조 / 'mine' 내 조만. 기본은 전체.
@@ -967,7 +969,7 @@ const tbl = (head, rows) =>
   `<div class="scroller"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 
 const lapTable = t => tbl(
-  '<th>조</th><th>총 바퀴</th><th>전반 질주</th><th>후반 질주</th><th>회복</th><th>총거리</th><th>예상</th>',
+  `<th>조</th><th>총 바퀴</th><th>${t.rounds ? '1R 질주' : '전반 질주'}</th><th>${t.rounds ? '2R 질주' : '후반 질주'}</th><th>회복</th><th>총거리</th><th>예상</th>`,
   plan.groups.map((g, i) => { const s = session(g, i, t, plan.offsets);
     return `<tr class="${i === myIdx ? 'on' : ''}"><td>${esc(g.id)}</td>`
       + cell(s.laps + '바퀴', `1~${s.split} / ${s.split + 1}~${s.laps}`)
@@ -1046,7 +1048,7 @@ function rowsOf(t, s) {
     ['예상 소요', s.total, ''],
   ];
   if (t.mode === 'laps') return [
-    ['후반 질주', `${s.back}초`, `${s.backPace} / ${s.split + 1}바퀴부터`],
+    [t.rounds ? '2R 질주' : '후반 질주', `${s.back}초`, `${s.backPace} / ${s.split + 1}바퀴부터`],
     ['구간 소요', `질주 ${clock(s.rep)}`, `회복 ${clock(s.rec)} / 400m`],
     ['예상 소요', s.total, ''],
   ];
@@ -1072,7 +1074,7 @@ function mineCard(t, i) {
   const g = plan.groups[i], ss = session(g, i, t, plan.offsets);
   return `
     <div class="mine-hd"><h4>${esc(g.id)}</h4>
-      <span>10km ${esc(g.tenK)} / 목표 ${esc(g.goal)}</span></div>
+      <span>10km ${esc(g.tenK)}${g.goal ? ` / 목표 ${esc(g.goal)}` : ''}</span></div>
     <dl class="facts three">${factsOf(t, ss).map(([k, v, u]) =>
       `<div class="fact"><dt>${k}</dt><dd>${v}<s>${u}</s></dd></div>`).join('')}</dl>
     <dl class="info">${rowsOf(t, ss).map(([k, v, u]) =>
@@ -1157,7 +1159,7 @@ function longTable(lt) {
 function longMine(lt, i) {
   const g = plan.groups[i], x = lt.groups[i];
   const head = `<div class="mine-hd"><h4>${esc(g.id)}</h4>
-    <span>10km ${esc(g.tenK)} / 목표 ${esc(g.goal)}</span></div>`;
+    <span>10km ${esc(g.tenK)}${g.goal ? ` / 목표 ${esc(g.goal)}` : ''}</span></div>`;
   if (!x || !x.laps.length) return head + '<p class="long">이 조의 장거리 처방은 아직 자료 없음</p>';
   const last = x.laps[x.laps.length - 1];
   return head + `
@@ -1319,7 +1321,11 @@ plan.weeks.forEach(w => {
 
 const pad = n => String(n).padStart(2, '0');
 // 테이퍼는 마지막 두 주차의 시작부터 대회날까지다.
-const taperFrom = plan.weeks[plan.weeks.length - 2].thu;
+// 주차가 대회 주간까지 채워졌을 때만 칠한다. 표가 나온 주차만 들어온 시즌은 건너뛴다.
+const lastWk = plan.weeks[plan.weeks.length - 1];
+const lastDay = lastWk.sun || lastWk.thu;
+const taperFrom = (new Date(plan.season.raceDate) - new Date(lastDay)) / 864e5 <= 7
+  ? plan.weeks[plan.weeks.length - 2].thu : '9999';
 const taperTo = plan.season.raceDate;
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -1358,7 +1364,7 @@ function month(y, m) {                       // m 은 1~12
 }
 
 const [y0, m0] = plan.weeks[0].thu.split('-').map(Number);
-const [y1, m1] = plan.weeks[plan.weeks.length - 1].sun.split('-').map(Number);
+const [y1, m1] = lastDay.split('-').map(Number);
 const months = [];
 for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m === 12 ? (m = 1, y++) : m++) months.push([y, m]);
 
@@ -1521,7 +1527,7 @@ function drawMode() {
 
 // 투표 한 건. 내 조도 그 조로 맞춘다. 조깅이나 취소면 내 조는 그대로 둔다.
 async function sendVote(d, g) {
-  const r = await api('/vote', { w: upcoming.n, d, g });
+  const r = await api('/vote', { w: VW, d, g });
   myVotes[d] = g;
   votes = keepMine(r.votes);
   const gi = plan.groups.findIndex(x => x.id === g);
@@ -1581,7 +1587,7 @@ const VDAYS = [['thu', dw(upcoming.thu) + '요일', upcoming.thu], ['sun', '일�
 // 목/일 투표를 같이 띄우면 어느 쪽에 투표했는지 헷갈린다. 오늘 요일로 하나만 연다.
 // today 는 KST 날짜 문자열이라 UTC 자정으로 읽어야 요일이 어긋나지 않는다.
 const wd = new Date(today).getUTCDay();          // 0 일 ~ 6 토
-const VDAY = wd >= 1 && today <= upcoming.thu ? 'thu' : 'sun'; // 트랙날까지 → 트랙, 그 뒤 ~일 → 일요일
+const VDAY = !upcoming.sun || (wd >= 1 && today <= upcoming.thu) ? 'thu' : 'sun'; // 트랙날까지 → 트랙, 그 뒤 ~일 → 일요일
 let voteDay = VDAY;      // 링크로 다른 요일을 볼 수 있다.
 let votePick = false;    // 투표를 마치면 버튼 줄을 접는다. 바꾸기를 누르면 다시 편다.
 let votes = null, voteMe = '';
@@ -1591,7 +1597,7 @@ const VK = 'glab.vote';
 let myVotes = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(VK));
-    return v && v.w === upcoming.n ? v.d : {};
+    return v && v.w === VW ? v.d : {};
   } catch (e) { return {}; }
 })();
 
@@ -1601,7 +1607,7 @@ const keepMine = v => {
     v[d] = (v[d] ?? []).filter(x => x.i !== voteMe);
     if (myVotes[d]) v[d].push({ i: voteMe, n: who, g: myVotes[d] });
   }
-  try { localStorage.setItem(VK, JSON.stringify({ w: upcoming.n, d: myVotes })); } catch (e) {}
+  try { localStorage.setItem(VK, JSON.stringify({ w: VW, d: myVotes })); } catch (e) {}
   return v;
 };
 
@@ -1722,7 +1728,7 @@ el('sheet-bd').addEventListener('click', async ev => {
 });
 
 if (AUTH && token) {
-  api('/votes?w=' + upcoming.n)
+  api('/votes?w=' + VW)
     .then(r => { voteMe = r.me; votes = keepMine(r.votes); renderAll(); drawVoteSheet(); })
     .catch(() => {
       const msg = el('sheet-bd').querySelector('.vote-msg');

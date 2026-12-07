@@ -21,15 +21,16 @@ L.push('='.repeat(56));
 // 목요일 조별표 한 줄 요약
 function thuLine(t) {
   const first = session(p.groups[0], 0, t, p.offsets);
-  const last = session(p.groups[7], 7, t, p.offsets);
+  const Z = p.groups.length - 1, A = p.groups[0].id, B = p.groups[Z].id;
+  const last = session(p.groups[Z], Z, t, p.offsets);
   if (t.mode === 'ladder')
-    return `S조 ${t.seq[0]} ${t.laps[0]}바퀴 질주 ${t.reps[0].join('/')}초 회복 ${t.rec[0]}초`
-         + `\n            7조 ${t.seq[7]} ${t.laps[7]}바퀴 질주 ${t.reps[7].join('/')}초 회복 ${t.rec[7]}초`;
+    return `${A} ${t.seq[0]} ${t.laps[0]}바퀴 질주 ${t.reps[0].join('/')}초 회복 ${t.rec[0]}초`
+         + `\n            ${B} ${t.seq[Z]} ${t.laps[Z]}바퀴 질주 ${t.reps[Z].join('/')}초 회복 ${t.rec[Z]}초`;
   if (t.mode === 'laps')
-    return `S조 ${first.laps}바퀴 질주 ${first.rep}초 회복 ${first.rec}초`
-         + `\n            7조 ${last.laps}바퀴 질주 ${last.rep}초 회복 ${last.rec}초`;
-  return `S조 ${first.rep}초 x ${first.sets}세트 회복 ${first.recTime}`
-       + `\n            7조 ${last.rep}초 x ${last.sets}세트 회복 ${last.recTime}`;
+    return `${A} ${first.laps}바퀴 질주 ${first.rep}초 회복 ${first.rec}초`
+         + `\n            ${B} ${last.laps}바퀴 질주 ${last.rep}초 회복 ${last.rec}초`;
+  return `${A} ${first.rep}초 x ${first.sets}세트 회복 ${first.recTime}`
+       + `\n            ${B} ${last.rep}초 x ${last.sets}세트 회복 ${last.recTime}`;
 }
 
 p.weeks.forEach(w => {

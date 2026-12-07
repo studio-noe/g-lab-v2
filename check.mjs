@@ -3,10 +3,18 @@
 // 기준 랩이나 오프셋을 건드리면 여기서 먼저 깨진다.
 
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { session, pace } from './calc.js';
 
-const plan = JSON.parse(readFileSync('./plan.json', 'utf8'));
+const cur = JSON.parse(readFileSync('./plan.json', 'utf8'));
+
+// 2026 하반기(8개 조) 기준 자료 재현. 보관 파일 plan.2026h2.json 이 있을 때만 돈다.
+// 엔진을 고치면 지난 시즌 배포표가 그대로 나오는지 여기서 먼저 깨진다.
+const OLD = './plan.2026h2.json';
+if (existsSync(OLD)) legacy(JSON.parse(readFileSync(OLD, 'utf8')));
+else console.log('건너뜀 / plan.2026h2.json 없음 (하반기 재현 검사)');
+
+function legacy(plan) {
 const f = plan.types['800+800바퀴'];
 
 // 원본 자료: [총바퀴, 분할, 전반질주, 후반질주, 회복]
@@ -158,3 +166,64 @@ const sec = v => +v.slice(0, -2) * 60 + +v.slice(-2);
   });
 });
 console.log('ok / 9/27 별무리 구간 확인');
+}
+
+// ---- 2026 동계 (11개 조) ----
+// 배포표(G-LAB 인터벌 훈련표 PDF)를 그대로 옮겨 적은 값. [총바퀴, 1R바퀴, 1R질주, 페이스, 회복, 페이스, 2R질주, 페이스]
+const P = v => `${String(v).slice(0, -2)}'${String(v).slice(-2)}"`;
+const WINTER = {
+  '800+400변속': [
+    [35, 18,  88, 340,  98, 405,  86, 335], [35, 18,  92, 350, 102, 415,  90, 345],
+    [32, 15,  96, 400, 106, 425,  94, 355], [32, 15, 101, 413, 110, 435,  98, 405],
+    [30, 15, 106, 425, 116, 450, 103, 418], [30, 15, 111, 438, 121, 503, 108, 430],
+    [26, 12, 116, 450, 126, 515, 113, 443], [26, 12, 122, 505, 132, 530, 118, 455],
+    [26, 12, 130, 525, 140, 550, 124, 510], [26, 12, 136, 540, 146, 605, 132, 530],
+    [23, 12, 140, 550, 150, 615, 138, 545]],
+  '800+400변속 강도업': [
+    [35, 18,  86, 335,  96, 400,  84, 330], [35, 18,  90, 345, 100, 410,  88, 340],
+    [32, 15,  94, 355, 104, 420,  92, 350], [32, 15,  98, 405, 108, 430,  96, 400],
+    [30, 15, 103, 418, 113, 443, 101, 413], [30, 15, 108, 430, 118, 455, 106, 425],
+    [26, 12, 113, 443, 123, 508, 111, 438], [26, 12, 118, 455, 128, 520, 116, 450],
+    [26, 12, 124, 510, 134, 535, 122, 505], [26, 12, 132, 530, 142, 555, 130, 525],
+    [23, 12, 138, 545, 148, 610, 136, 540]],
+  // 44분 조 2R 회복은 배포표에 113초로 적혀 있다. 1R 112초(4'40")와 달라 오기로 보고 112초로 둔다.
+  '800+800변속': [
+    [38, 24,  86, 335,  96, 400,  84, 330], [38, 24,  90, 345, 100, 410,  88, 340],
+    [34, 20,  94, 355, 104, 420,  92, 350], [34, 20,  98, 405, 108, 430,  96, 400],
+    [34, 20, 102, 415, 112, 440, 100, 410], [30, 20, 107, 428, 118, 455, 105, 423],
+    [30, 20, 112, 440, 123, 508, 110, 435], [26, 16, 118, 455, 128, 520, 116, 450],
+    [26, 16, 124, 510, 134, 535, 122, 505], [22, 16, 132, 530, 142, 555, 130, 525],
+    [22, 16, 138, 545, 148, 610, 136, 540]],
+};
+assert.equal(cur.groups.length, 11, '동계 조 수');
+assert.deepEqual(cur.groups.map(g => g.tenK),
+  [35, 37, 39, 42, 44, 46, 48, 50, 52, 60, 65].map(m => `${m}분 이내`), '동계 조 배정 기준');
+Object.entries(WINTER).forEach(([key, rows]) => {
+  const t = cur.types[key];
+  assert.ok(t, `타입 없음: ${key}`);
+  const B = 2 + t.rec / 400;
+  cur.groups.forEach((g, i) => {
+    const s = session(g, i, t, cur.offsets);
+    const [total, r1, rep, repP, rec, recP, back, backP] = rows[i];
+    assert.equal(s.laps, total, `${key} ${g.id} 총바퀴`);
+    assert.equal(s.split, r1, `${key} ${g.id} 1R 바퀴`);
+    assert.equal(s.rep, rep, `${key} ${g.id} 1R 질주`);
+    assert.equal(s.repPace, P(repP), `${key} ${g.id} 1R 페이스`);
+    assert.equal(s.rec, rec, `${key} ${g.id} 회복`);
+    assert.equal(s.recPace, P(recP), `${key} ${g.id} 회복 페이스`);
+    assert.equal(s.back, back, `${key} ${g.id} 2R 질주`);
+    assert.equal(s.backPace, P(backP), `${key} ${g.id} 2R 페이스`);
+    // 질주 2바퀴 + 회복 바퀴를 다 더하면 총 바퀴가 나와야 한다
+    assert.equal(s.reps * 2 + s.recs * (B - 2), total, `${key} ${g.id} 블록 합`);
+    assert.equal(r1 % B, 0, `${key} ${g.id} 1R 은 블록 단위로 끝난다`);
+  });
+});
+cur.weeks.forEach((w, i) => {
+  assert.equal(w.n, i + 1, '동계 주차 연속');
+  assert.ok(cur.types[w.type], `${w.n}주차 알 수 없는 타입: ${w.type}`);
+  assert.ok(w.type in cur.stageOf && cur.progression.includes(cur.stageOf[w.type]), `${w.n}주차 단계`);
+  assert.equal(new Date(w.thu + 'T00:00:00Z').getUTCDay(), 3, `${w.n}주차 훈련일은 수요일`);
+});
+const used = new Set(cur.weeks.map(w => w.type));
+Object.keys(cur.types).forEach(k => assert.ok(used.has(k), `쓰이지 않는 타입: ${k}`));
+console.log('ok / 2026 동계 배포표 3종 11개 조 재현 확인');
