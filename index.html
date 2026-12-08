@@ -1337,7 +1337,7 @@ const pad = n => String(n).padStart(2, '0');
 // 주차가 대회 주간까지 채워졌을 때만 칠한다. 표가 나온 주차만 들어온 시즌은 건너뛴다.
 const lastWk = plan.weeks[plan.weeks.length - 1];
 const lastDay = lastWk.sun || lastWk.thu;
-const taperFrom = (new Date(plan.season.raceDate) - new Date(lastDay)) / 864e5 <= 7
+const taperFrom = (new Date(plan.season.raceDate) - new Date(lastDay)) / 864e5 < 7
   ? plan.weeks[plan.weeks.length - 2].thu : '9999';
 const taperTo = plan.season.raceDate;
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];

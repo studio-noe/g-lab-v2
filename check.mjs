@@ -232,7 +232,7 @@ console.log('ok / 2026 동계 배포표 3종 11개 조 재현 확인');
 const gid = new Set(cur.groups.map(g => g.id));
 cur.weeks.forEach(w => {
   if (!w.sun) return;
-  assert.equal(new Date(w.sun + 'T00:00:00Z').getUTCDay(), 6, `${w.n}주차 장거리는 토요일`);
+  assert.equal(new Date(w.sun + 'T00:00:00Z').getUTCDay(), 0, `${w.n}주차 장거리는 일요일`);
   const lt = cur.longTypes[w.longType];
   assert.ok(lt, `${w.n}주차 알 수 없는 장거리: ${w.longType}`);
   assert.ok(Array.isArray(lt.intro), `${w.longType} intro`);
