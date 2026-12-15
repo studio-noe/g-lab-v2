@@ -405,6 +405,7 @@ footer{margin:72px 0 0;border-top:2px solid #000;padding-top:14px;font-size:11.5
 .fl{display:inline-flex;align-items:center;gap:2px;color:var(--dim);font-weight:700;text-decoration:none}
 .fl svg{width:10px;height:10px;display:block}
 .fl:hover{color:#000}
+.fl.vl{font-weight:inherit;text-decoration:underline;text-underline-offset:3px;gap:3px}
 .ft-r{gap:4px 6px}
 .ft-r .by{margin-right:8px}
 
@@ -1184,12 +1185,13 @@ function colMine(lt, x) {
       return v[0] ? `<div><dt>${esc(c)}</dt><dd>${esc(v[0])}${v[1] ? ` <span>${esc(v[1])}</span>` : ''}</dd></div>` : ''; }).join('')}</dl>`;
 }
 
+const ARR = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="square" aria-hidden="true"><path d="M4 10 10.3 3.7"/><path d="M5.2 3.7h5.1v5.1"/></svg>';
 function longBlock(w) {
   if (!w.sun) return '';
   const lt = w.longType && plan.longTypes[w.longType];
   return `
     <div class="blk">
-      <h3><b>${dw(w.sun)}요일</b><span>${esc(w.long)}</span></h3>
+      <h3><b>${dw(w.sun)}요일</b><span>${lt && lt.video ? `<a class="fl vl" href="${esc(lt.video)}" target="_blank" rel="noopener">${esc(w.long)}${ARR}</a>` : esc(w.long)}</span></h3>
       ${!lt ? '' : `
         <ul class="rules">${lt.intro.map(t => `<li>${rich(t)}</li>`).join('')}</ul>
         ${lt.cols
