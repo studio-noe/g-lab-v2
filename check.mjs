@@ -249,7 +249,7 @@ const LT = cur.longTypes, row = (k, id) => LT[k].groups.find(x => x.id === id).c
 assert.equal(LT['하늘공원업힐'].groups.length, 9);
 ['2K파틀렉', '트랙빌드업', '10K지속주', '10K지속주+1', '대구마 대체', '20K MP', '10K MP']
   .forEach(k => assert.equal(LT[k].groups.length, 10, `${k} 조 수`));
-assert.deepEqual(row('하늘공원업힐', 'Ss조'), [['2:39', `MP 3'46"`], ['64회', '4Set'], '47초 / 70~75초', '45초 / 70~75초']);
+assert.deepEqual(row('하늘공원업힐', 'SS조'), [['2:39', `MP 3'46"`], ['64회', '4Set'], '47초 / 70~75초', '45초 / 70~75초']);
 assert.deepEqual(row('하늘공원업힐', '7조'), [['4:15', `MP 6'03"`], ['56회', '4Set'], '60초 / 85~90초', '62초 / 85~90초']);
 assert.deepEqual(row('2K파틀렉', '7조').slice(1),
   [['12Set', '24km'], `6'10" ↔ 5'30"`, [`6'00" ↔ 5'30"`, '(11Set)'], [`5'55" ↔ 5'25"`, '(12Set)']]);
